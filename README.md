@@ -1,12 +1,25 @@
-# CodeForge
+<h1 align="center">CodeForge</h1>
 
-Write code in the browser, run it, and fix it with friends in a shared room. Seven languages, nothing to install, no account.
+<p align="center">Write code in the browser, run it, and fix it with friends in a shared room.<br>Seven languages, nothing to install, no account.</p>
 
-**[Open CodeForge](https://codeforge-lac.vercel.app)**
+<p align="center">
+  <a href="https://codeforge-lac.vercel.app"><b>Open CodeForge</b></a> &nbsp;|&nbsp;
+  <a href="https://codeforge-lac.vercel.app/compiler">Full editor</a> &nbsp;|&nbsp;
+  <a href="#run-it-yourself">Run it yourself</a> &nbsp;|&nbsp;
+  <a href="#api">API</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Next.js_14-000000?logo=nextdotjs&logoColor=white" alt="Next.js 14">
+  <img src="https://img.shields.io/badge/TypeScript-2242CC?logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Three.js-000000?logo=threedotjs&logoColor=white" alt="Three.js">
+  <img src="https://img.shields.io/badge/Socket.IO-EE4A26?logo=socketdotio&logoColor=white" alt="Socket.IO">
+  <img src="https://img.shields.io/badge/Docker-2242CC?logo=docker&logoColor=white" alt="Docker">
+</p>
 
 ![CodeForge landing page: a code editor next to a 3D printer, with sample programs on taped sticky notes below](docs/home.webp)
 
-The printer on the landing page isn't a video. It runs whatever you type and prints the real output, errors included. Tap a sticky note to run a ready-made program.
+The printer isn't a video. It runs whatever you type and prints the real output, errors included. Tap a sticky note to run a ready-made program.
 
 > The server sleeps when nobody is using it, so the first run can take up to a minute.
 
@@ -18,11 +31,19 @@ The printer on the landing page isn't a video. It runs whatever you type and pri
 - **Keeps your work:** your code is saved in the browser separately for each language.
 - **Black and light themes**, and a phone layout for every page.
 
+### The editor
+
+![The editor with a Python program on the left and its output on the right](frontend/public/editor.webp)
+
+### Rooms
+
 ![A room with two people, shared code, its output and the chat](docs/room.webp)
+
+### A keyboard you can tap
 
 ![A 3D keyboard with tappable keys, surrounded by a snake, a coffee mug, an elephant and a chip](docs/keyboard.webp)
 
-Every key on the landing page keyboard can be tapped. Type a line, press Print, and the printer prints it.
+Type a line, press Print, and the printer prints it. The coloured keys and the toys switch the language. Further up the landing page, eight 3D switches turn binary into a number and a letter.
 
 ## How it works
 
@@ -131,7 +152,7 @@ curl -X POST http://localhost:4000/api/execute \
 frontend/src/
   app/          Pages: landing, compiler, room
   components/   Editor, output, room and whiteboard UI
-  lib/          Languages, sockets, themes, and the 3D scenes
+  lib/          Languages, sample programs, sockets, themes, and the 3D scenes
 backend/src/
   routes/       HTTP endpoints
   services/     Container pool, code runner, rooms
