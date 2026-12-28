@@ -1,252 +1,141 @@
 # CodeForge
 
-A production-ready multi-language online compiler with Docker sandboxed execution, built with Next.js, Express, and Neon PostgreSQL.
+Write code in the browser, run it, and fix it with friends in a shared room. Seven languages, nothing to install, no account.
 
-![CodeForge](https://img.shields.io/badge/CodeForge-v1.0.0-6366f1)
+**[Open CodeForge](https://codeforge-lac.vercel.app)**
 
-## Features
+![CodeForge landing page: a code editor next to a 3D printer that prints the program's output](docs/home.webp)
 
-- **8 Languages**: Python, C, C++, JavaScript, PHP, Java, Assembly (NASM), and Binary mode
-- **Docker Sandboxed**: Every execution runs in an isolated container with strict resource limits
-- **Secure**: Network isolation (`--network none`), non-root user, timeouts enforced
-- **VS Code-style Editor**: Monaco Editor with syntax highlighting, auto-completion, and themes
-- **Binary Mode**: Convert binary strings to decimal, hex, octal, and ASCII
-- **Examples**: Starter programs for every language, including ones that read input
-- **Light and dark themes**: Resizable panes on desktop, one pane at a time on phones, and a colour per language
-- **Rooms**: Shared editor, output, chat and whiteboard behind one link
-- **Persistent Storage**: Neon PostgreSQL for execution logs and snippets
-- **Docker Compose**: One-command deployment
+The printer on the landing page isn't a video. It runs whatever you type and prints the real output, errors included.
 
-## Architecture
+> The server sleeps when nobody is using it, so the first run can take up to a minute.
+
+## What it does
+
+- **Runs seven languages:** Python, JavaScript, C, C++, Java, PHP and x86-64 Assembly (NASM). Output streams in while the program runs, and programs can read input.
+- **Rooms:** share a link and everyone types in the same file and sees the same output. There's chat and a whiteboard. The host can lock the room, make guests read-only, or remove someone.
+- **Binary converter:** binary to decimal, hex, octal and text.
+- **Keeps your work:** your code is saved in the browser separately for each language.
+- **Black and light themes**, and a phone layout for every page.
+
+![A room with two people, shared code, its output and the chat](docs/room.webp)
+
+![A 3D keyboard with tappable keys, surrounded by a snake, a coffee mug, an elephant and a chip](docs/keyboard.webp)
+
+Every key on the landing page keyboard can be tapped. Type a line, press Print, and the printer prints it.
+
+## How it works
 
 ```
-┌─────────────┐     ┌─────────────┐     ┌──────────────────┐
-│  Frontend    │────▶│  Backend    │────▶│  Docker Sandbox  │
-│  Next.js     │     │  Express    │     │  (Isolated per   │
-│  Monaco      │◀────│  API        │◀────│   execution)     │
-│  Tailwind    │     │             │     │                  │
-└─────────────┘     └──────┬──────┘     └──────────────────┘
-                           │
-                           ▼
-                    ┌──────────────┐
-                    │  Neon        │
-                    │  PostgreSQL  │
-                    └──────────────┘
+Browser (Next.js)  <-- Socket.IO -->  Backend (Express)  -->  Docker container
+                                            |
+                                            +--> no Docker? runs the program directly
 ```
 
-## Tech Stack
+1. The editor sends your code over a socket.
+2. The backend takes a ready container from a pool. It keeps three warm per language, so a run doesn't wait for one to start.
+3. Output goes back as it's printed. In a room, everyone gets it.
 
-| Component | Technology |
-|-----------|-----------|
-| Frontend | Next.js 14, React 18, Tailwind CSS, Monaco Editor, Framer Motion |
-| Backend | Node.js, Express, TypeScript, Dockerode |
-| Database | Neon PostgreSQL (serverless) |
-| Execution | Docker with resource limits, Network isolation |
-| Languages | Python 3, GCC 13, G++ 13, Node.js 20, PHP 8.3, OpenJDK 21, NASM |
+| Part | Built with |
+|---|---|
+| Frontend | Next.js 14, React 18, TypeScript, Tailwind CSS, Monaco Editor, Three.js |
+| Backend | Node.js, Express, Socket.IO, Dockerode |
+| Hosting | Vercel (frontend), Render (backend) |
 
-## Getting Started
+The 3D models are built in code from simple shapes, so there are no model files to download. Scenes load as you scroll to them and stop drawing when they're off screen.
 
-### Prerequisites
+## Run it yourself
 
-- Node.js 18+
-- Docker
-- npm or yarn
-- A Neon PostgreSQL database (or any PostgreSQL)
-
-### Local Development
-
-1. **Clone and install dependencies**
+You need Node.js 20 or newer, and Docker for the sandbox.
 
 ```bash
-git clone <repo-url> codeforge
-cd codeforge
+git clone https://github.com/Jaivansh-777/CodeForge.git
+cd CodeForge
 
-# Install backend dependencies
-cd backend && npm install && cd ..
-
-# Install frontend dependencies
-cd frontend && npm install && cd ..
-```
-
-2. **Set up environment variables**
-
-```bash
-cp .env.example .env
-# Edit .env with your Neon PostgreSQL connection string
-```
-
-3. **Build the execution Docker image**
-
-```bash
+# Image with all the compilers
 docker build -t codeforge-executor:latest ./execution
-```
 
-4. **Run the backend**
-
-```bash
+# Backend on port 4000
 cd backend
+npm install
 npm run dev
 ```
 
-5. **Run the frontend** (in a separate terminal)
+In a second terminal:
 
 ```bash
-cd frontend
+cd CodeForge/frontend
+npm install
 npm run dev
 ```
 
-6. Open http://localhost:3000
+Open http://localhost:3000.
 
-### Docker Compose Deployment
+> **Keep Docker running.** If the backend can't reach Docker, it runs programs directly on your machine with no sandbox. Only do that with code you trust.
+
+## Sandbox limits
+
+These apply when Docker is running:
+
+| Limit | Value |
+|---|---|
+| Network | None |
+| User | Non-root |
+| Files | Read-only, except a 64 MB temp folder |
+| Memory | 256 MB |
+| CPU | 1 core |
+| Processes | 50 |
+| Time | 10 seconds |
+
+### Known issues in Docker mode
+
+- C, C++ and Assembly compile but fail with "Permission denied", because the temp folder doesn't allow programs to run from it.
+- A program that passes the time limit crashes the backend instead of being stopped.
+
+## Settings
+
+Backend environment variables, all optional:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `4000` | Backend port |
+| `EXECUTION_TIMEOUT` | `10` | Seconds a program may run |
+| `EXECUTION_MEMORY_LIMIT` | `256` | Memory in MB |
+| `EXECUTION_CPU_LIMIT` | `1` | CPU cores |
+| `EXECUTION_OUTPUT_LIMIT` | `65536` | Longest output |
+| `EXECUTION_MAX_FILE_SIZE` | `65536` | Longest program |
+| `POOL_SIZE_PER_LANG` | `3` | Warm containers per language |
+
+The frontend reads `NEXT_PUBLIC_API_URL`, the backend's address. It defaults to `http://localhost:4000` in development.
+
+## API
+
+The site uses sockets, but you can also run code over HTTP. The limit is 30 requests a minute per IP address.
 
 ```bash
-# Build and start all services
-docker compose build --no-cache
-docker compose up -d
-
-# View logs
-docker compose logs -f
-
-# Stop services
-docker compose down
+curl -X POST http://localhost:4000/api/execute \
+  -H "Content-Type: application/json" \
+  -d '{"language": "python", "code": "print(input()[::-1])", "input": "hello"}'
 ```
 
-The app will be available at:
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:4000
+| Endpoint | Does |
+|---|---|
+| `POST /api/execute` | Runs `code` in `language`, with optional `input` |
+| `GET /api/languages` | Lists the languages |
+| `POST /api/binary` | Converts a `binary` string |
+| `GET /api/health` | Health check |
 
-## API Reference
-
-### POST /api/execute
-
-Execute code in a sandboxed Docker container.
-
-**Request Body:**
-
-```json
-{
-  "language": "python",
-  "code": "print('Hello World')",
-  "input": "optional input"
-}
-```
-
-**Response:**
-
-```json
-{
-  "output": "Hello World\n",
-  "error": "",
-  "exitCode": 0,
-  "executionTimeMs": 45,
-  "timedOut": false,
-  "memoryUsedKb": 8192,
-  "cpuTimeMs": 42
-}
-```
-
-### GET /api/languages
-
-Returns list of supported languages.
-
-### POST /api/binary
-
-Convert a binary string to decimal, hex, octal, and ASCII.
-
-**Request Body:**
-
-```json
-{
-  "binary": "01001000 01101001"
-}
-```
-
-### GET /api/health
-
-Health check endpoint.
-
-## Execution Security
-
-Each code execution is sandboxed with:
-
-| Restriction | Value |
-|-------------|-------|
-| Network | Blocked (`--network none`) |
-| User | Non-root (UID 1000) |
-| Memory | Configurable (default 256MB) |
-| CPU | Configurable (default 1 vCPU) |
-| Timeout | Configurable (default 10s) |
-| Output Limit | Configurable (default 64KB) |
-| File System | Read-only root, temp bind mount |
-| Process Limit | Max 50 PID |
-
-## Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DATABASE_URL` | - | Neon PostgreSQL connection string |
-| `EXECUTION_TIMEOUT` | 10 | Max execution time in seconds |
-| `EXECUTION_MEMORY_LIMIT` | 256 | Memory limit in MB |
-| `EXECUTION_CPU_LIMIT` | 1 | CPU cores limit |
-| `EXECUTION_OUTPUT_LIMIT` | 65536 | Max output size in bytes |
-| `EXECUTION_MAX_FILE_SIZE` | 65536 | Max code size in bytes |
-| `CORS_ORIGIN` | http://localhost:3000 | Allowed CORS origin |
-| `PORT` | 4000 | Backend port |
-| `NEXT_PUBLIC_API_URL` | http://localhost:4000 | API URL for frontend |
-
-## Project Structure
+## Where things are
 
 ```
-codeforge/
-├── frontend/                # Next.js application
-│   ├── src/
-│   │   ├── app/
-│   │   │   ├── page.tsx     # Landing page
-│   │   │   ├── layout.tsx   # Root layout
-│   │   │   ├── globals.css  # Global styles
-│   │   │   ├── compiler/
-│   │   │   │   └── page.tsx # Compiler page
-│   │   │   └── room/[roomId]/
-│   │   │       └── page.tsx # Shared room
-│   │   ├── components/
-│   │   │   ├── PrintingHero.tsx    # Landing page editor and 3D printer
-│   │   │   ├── FlyingKeyboard.tsx  # Tappable 3D keyboard
-│   │   │   ├── Workspace.tsx       # Resizable panes, shared by compiler and rooms
-│   │   │   ├── Editor.tsx          # Monaco wrapper, themes, NASM highlighting
-│   │   │   ├── OutputPanel.tsx     # Output and every run state
-│   │   │   ├── InputPanel.tsx      # Program input
-│   │   │   ├── LanguageSelector.tsx
-│   │   │   ├── BinaryMode.tsx      # Binary converter
-│   │   │   ├── Whiteboard.tsx
-│   │   │   ├── RoomPeople.tsx
-│   │   │   └── RoomChat.tsx
-│   │   └── lib/
-│   │       ├── brand.ts      # Product name, in one place
-│   │       ├── languages.ts  # Languages and example programs
-│   │       ├── streaming.ts  # Runs code over the socket
-│   │       └── types.ts      # TypeScript types
-│   ├── next.config.js
-│   └── tailwind.config.ts
-├── backend/                 # Express API
-│   ├── src/
-│   │   ├── index.ts         # Entry point
-│   │   ├── routes/
-│   │   │   └── execute.ts   # Execute, languages, binary endpoints
-│   │   ├── services/
-│   │   │   └── docker.ts    # Docker sandbox executor
-│   │   ├── db/
-│   │   │   ├── index.ts     # Database connection & queries
-│   │   │   └── schema.ts    # SQL schema
-│   │   ├── middleware/
-│   │   │   ├── rateLimit.ts
-│   │   │   └── errorHandler.ts
-│   │   └── config/
-│   │       └── index.ts
-│   └── Dockerfile
-├── execution/
-│   └── Dockerfile           # Multi-language execution image
-├── docker-compose.yml
-└── .env.example
+frontend/src/
+  app/          Pages: landing, compiler, room
+  components/   Editor, output, room and whiteboard UI
+  lib/          Languages, sockets, themes, and the 3D scenes
+backend/src/
+  routes/       HTTP endpoints
+  services/     Container pool, code runner, rooms
+execution/      Docker image with the compilers
 ```
 
 ## License
