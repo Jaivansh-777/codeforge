@@ -11,8 +11,9 @@ A production-ready multi-language online compiler with Docker sandboxed executio
 - **Secure**: Network isolation (`--network none`), non-root user, timeouts enforced
 - **VS Code-style Editor**: Monaco Editor with syntax highlighting, auto-completion, and themes
 - **Binary Mode**: Convert binary strings to decimal, hex, octal, and ASCII
-- **Assembly Mode**: Write and run NASM x86-64 assembly code
-- **Responsive UI**: Works on desktop and mobile with dark SaaS design
+- **Examples**: Starter programs for every language, including ones that read input
+- **Light and dark themes**: Resizable panes on desktop, one pane at a time on phones, and a colour per language
+- **Rooms**: Shared editor, output, chat and whiteboard behind one link
 - **Persistent Storage**: Neon PostgreSQL for execution logs and snippets
 - **Docker Compose**: One-command deployment
 
@@ -203,21 +204,27 @@ codeforge/
 │   │   │   ├── page.tsx     # Landing page
 │   │   │   ├── layout.tsx   # Root layout
 │   │   │   ├── globals.css  # Global styles
-│   │   │   └── compiler/
-│   │   │       └── page.tsx # Compiler page
+│   │   │   ├── compiler/
+│   │   │   │   └── page.tsx # Compiler page
+│   │   │   └── room/[roomId]/
+│   │   │       └── page.tsx # Shared room
 │   │   ├── components/
-│   │   │   ├── Editor.tsx          # Monaco Editor wrapper
-│   │   │   ├── OutputPanel.tsx     # Output/terminal display
-│   │   │   ├── InputPanel.tsx      # Custom input panel
+│   │   │   ├── PrintingHero.tsx    # Landing page editor and 3D printer
+│   │   │   ├── FlyingKeyboard.tsx  # Tappable 3D keyboard
+│   │   │   ├── Workspace.tsx       # Resizable panes, shared by compiler and rooms
+│   │   │   ├── Editor.tsx          # Monaco wrapper, themes, NASM highlighting
+│   │   │   ├── OutputPanel.tsx     # Output and every run state
+│   │   │   ├── InputPanel.tsx      # Program input
 │   │   │   ├── LanguageSelector.tsx
 │   │   │   ├── BinaryMode.tsx      # Binary converter
-│   │   │   ├── AssemblyMode.tsx    # Assembly templates
-│   │   │   ├── Navbar.tsx
-│   │   │   └── Footer.tsx
+│   │   │   ├── Whiteboard.tsx
+│   │   │   ├── RoomPeople.tsx
+│   │   │   └── RoomChat.tsx
 │   │   └── lib/
-│   │       ├── api.ts        # API client
-│   │       ├── types.ts      # TypeScript types
-│   │       └── templates.ts  # Code templates
+│   │       ├── brand.ts      # Product name, in one place
+│   │       ├── languages.ts  # Languages and example programs
+│   │       ├── streaming.ts  # Runs code over the socket
+│   │       └── types.ts      # TypeScript types
 │   ├── next.config.js
 │   └── tailwind.config.ts
 ├── backend/                 # Express API

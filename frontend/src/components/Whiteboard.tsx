@@ -1,10 +1,8 @@
 'use client';
 
 import { useRef, useState, useCallback, useEffect } from 'react';
-import {
-  Pencil, Eraser, Type, Square, Circle, ArrowRight, Minus,
-  Trash2, Download, Pipette
-} from 'lucide-react';
+import { ArrowRight, Circle, Download, Eraser, Minus, Pencil, Square, Trash2, Type } from 'lucide-react';
+import Popover from './Popover';
 import type { Socket } from 'socket.io-client';
 
 interface Point { x: number; y: number; }
@@ -36,7 +34,12 @@ const TOOLS: { id: Tool; icon: typeof Pencil; label: string }[] = [
 ];
 
 const STROKE_SIZES = [2, 4, 6, 10, 16];
-const COLORS = ['#ffffff', '#e4e4e7', '#a1a1aa', '#71717a', '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'];
+// The board is always white paper, so everyone in the room sees the same ink.
+const COLORS: { value: string; name: string }[] = [
+  { value: '#1d1814', name: 'Black' }, { value: '#5b6475', name: 'Grey' }, { value: '#d92d3a', name: 'Red' },
+  { value: '#e8651a', name: 'Orange' }, { value: '#c79200', name: 'Yellow' }, { value: '#17874f', name: 'Green' },
+  { value: '#2b5fd9', name: 'Blue' }, { value: '#6848d2', name: 'Violet' },
+];
 
 function drawActionOnCanvas(ctx: CanvasRenderingContext2D, action: DrawAction) {
   ctx.save();
@@ -118,7 +121,7 @@ function drawActionOnCanvas(ctx: CanvasRenderingContext2D, action: DrawAction) {
     case 'text': {
       if (action.text === undefined || action.startX === undefined || action.startY === undefined) break;
       const fontSize = Math.max(14, action.strokeSize * 4);
-      ctx.font = `${fontSize}px Inter, system-ui, sans-serif`;
+      ctx.font = `${fontSize}px Archivo, system-ui, sans-serif`;
       ctx.fillStyle = action.isEraser ? 'rgba(0,0,0,1)' : action.color;
       if (action.isEraser) ctx.globalCompositeOperation = 'destination-out';
       ctx.fillText(action.text, action.startX, action.startY);
@@ -140,11 +143,9 @@ export default function Whiteboard({ socket, roomId }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [tool, setTool] = useState<Tool>('pen');
-  const [color, setColor] = useState('#ffffff');
-  const [strokeSize, setStrokeSize] = useState(3);
+  const [color, setColor] = useState('#1d1814');
+  const [strokeSize, setStrokeSize] = useState(4);
   const [actions, setActions] = useState<DrawAction[]>([]);
-  const [showColorPicker, setShowColorPicker] = useState(false);
-  const [showStrokePicker, setShowStrokePicker] = useState(false);
 
   const actionsRef = useRef<DrawAction[]>([]);
   const isDrawingRef = useRef(false);
@@ -248,14 +249,9 @@ export default function Whiteboard({ socket, roomId }: Props) {
     redrawAll();
   }, [actions, redrawAll]);
 
-  // Get canvas coordinates
-  const getPos = useCallback((e: React.MouseEvent | React.TouchEvent): Point | null => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    const clientX = 'touches' in e ? (e as React.TouchEvent).touches[0].clientX : (e as React.MouseEvent).clientX;
-    const clientY = 'touches' in e ? (e as React.TouchEvent).touches[0].clientY : (e as React.MouseEvent).clientY;
-    return { x: clientX - rect.left, y: clientY - rect.top };
+  const getPos = useCallback((e: React.PointerEvent): Point | null => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    return rect ? { x: e.clientX - rect.left, y: e.clientY - rect.top } : null;
   }, []);
 
   // Draw preview on overlay
@@ -284,8 +280,8 @@ export default function Whiteboard({ socket, roomId }: Props) {
     };
 
     if (tool === 'pen' || tool === 'eraser') {
-      const path: Point[] = [start, current];
-      previewAction.points = path;
+      previewAction.points = [...currentPathRef.current];
+      if (tool === 'eraser') { previewAction.isEraser = false; previewAction.color = 'rgba(20,24,33,0.18)'; }
       previewAction.type = 'path';
     } else if (tool === 'text') {
       ctx.restore();
@@ -314,7 +310,7 @@ export default function Whiteboard({ socket, roomId }: Props) {
   }, [socket]);
 
   // Mouse/touch handlers
-  const handlePointerDown = useCallback((e: React.MouseEvent | React.TouchEvent) => {
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
     const pos = getPos(e);
     if (!pos) return;
@@ -327,12 +323,13 @@ export default function Whiteboard({ socket, roomId }: Props) {
       return;
     }
 
+    e.currentTarget.setPointerCapture(e.pointerId);
     isDrawingRef.current = true;
     startPosRef.current = pos;
     currentPathRef.current = [pos];
   }, [tool, getPos]);
 
-  const handlePointerMove = useCallback((e: React.MouseEvent | React.TouchEvent) => {
+  const handlePointerMove = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
     if (!isDrawingRef.current || !startPosRef.current) return;
     const pos = getPos(e);
@@ -346,7 +343,7 @@ export default function Whiteboard({ socket, roomId }: Props) {
     }
   }, [tool, getPos, drawPreview]);
 
-  const handlePointerUp = useCallback((e: React.MouseEvent | React.TouchEvent) => {
+  const handlePointerUp = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
     if (!isDrawingRef.current || !startPosRef.current) return;
     isDrawingRef.current = false;
@@ -406,7 +403,7 @@ export default function Whiteboard({ socket, roomId }: Props) {
 
   // Text input submission
   const submitText = useCallback(() => {
-    if (!textInput.trim() || !textPosRef.current) return;
+    if (!textInput.trim() || !textPosRef.current) { setTextInputVisible(false); return; }
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const action: DrawAction = {
       id,
@@ -452,177 +449,62 @@ export default function Whiteboard({ socket, roomId }: Props) {
     link.click();
   }, [roomId]);
 
-  const currentIcon = TOOLS.find(t => t.id === tool)?.icon || Pencil;
-
   return (
-    <div className="flex flex-col h-full premium-glass-card rounded-[28px] overflow-hidden border-shine">
-      {/* Toolbar */}
-      <div className="flex items-center gap-1 px-2 sm:gap-2 sm:px-4 py-2 border-b border-white/[0.06] bg-white/[0.02] shrink-0 overflow-x-auto scrollbar-none relative z-[1000]">
-        {/* Tools */}
-        <div className="flex items-center gap-0.5 sm:gap-1 mr-1 sm:mr-2">
-          {TOOLS.map(t => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.id}
-                onClick={() => { setTool(t.id); setShowColorPicker(false); setShowStrokePicker(false); }}
-                className={`p-1.5 sm:p-2 rounded-lg transition-all duration-200 ${
-                  tool === t.id
-                    ? 'bg-white/15 text-white border border-white/[0.12] shadow-sm'
-                    : 'text-white/40 hover:text-white/70 hover:bg-white/[0.06]'
-                }`}
-                title={t.label}
-              >
-                <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="w-px h-5 bg-white/[0.08] shrink-0" />
-
-        {/* Color picker */}
-        <div className="relative">
-          <button
-            onClick={() => { setShowColorPicker(!showColorPicker); setShowStrokePicker(false); }}
-            className="p-1.5 sm:p-2 rounded-lg text-white/40 hover:text-white/70 hover:bg-white/[0.06] transition-all duration-200"
-            title="Color"
-          >
-            <div className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full border border-white/20" style={{ backgroundColor: color }} />
+    <section className="pane flex h-full min-h-0 flex-col" aria-label="Whiteboard">
+      <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-1 border-b-2 border-dashed border-hair px-2 py-1.5">
+        {TOOLS.map(t => (
+          <button key={t.id} type="button" onClick={() => setTool(t.id)} aria-pressed={tool === t.id} aria-label={t.label} title={t.label} className="btn btn-quiet w-10 px-0">
+            <t.icon size={17} />
           </button>
-          {showColorPicker && (
-            <div className="absolute top-full left-0 mt-1 z-[9999] p-2 premium-glass-dropdown rounded-xl shadow-xl min-w-[160px]">
-              <div className="grid grid-cols-6 gap-1 mb-2">
-                {COLORS.map(c => (
-                  <button
-                    key={c}
-                    onClick={() => { setColor(c); setShowColorPicker(false); }}
-                    className={`w-6 h-6 rounded-full border transition-all ${
-                      c === color ? 'border-white scale-110' : 'border-white/20 hover:border-white/40'
-                    }`}
-                    style={{ backgroundColor: c }}
-                  />
-                ))}
-              </div>
-              <div className="flex items-center gap-2">
-                <Pipette className="w-3 h-3 text-white/40 shrink-0" />
-                <input
-                  type="color"
-                  value={color}
-                  onChange={e => setColor(e.target.value)}
-                  className="w-full h-6 rounded cursor-pointer bg-transparent border-0"
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Stroke size */}
-        <div className="relative">
-          <button
-            onClick={() => { setShowStrokePicker(!showStrokePicker); setShowColorPicker(false); }}
-            className="p-1.5 sm:p-2 rounded-lg text-white/40 hover:text-white/70 hover:bg-white/[0.06] transition-all duration-200 text-[10px] sm:text-xs font-mono min-w-[24px]"
-            title="Stroke size"
-          >
-            {strokeSize}px
-          </button>
-          {showStrokePicker && (
-            <div className="absolute top-full left-0 mt-1 z-[9999] p-2 premium-glass-dropdown rounded-xl shadow-xl min-w-[120px]">
-              {STROKE_SIZES.map(s => (
-                <button
-                  key={s}
-                  onClick={() => { setStrokeSize(s); setShowStrokePicker(false); }}
-                  className={`flex items-center gap-3 w-full px-2 py-1.5 rounded-lg text-xs transition-all ${
-                    s === strokeSize ? 'bg-white/10 text-white' : 'text-white/50 hover:bg-white/[0.06] hover:text-white/70'
-                  }`}
-                >
-                  <div className="w-6 flex items-center justify-center">
-                    <div className="rounded-full bg-current" style={{ width: Math.min(s, 12), height: Math.min(s, 12) }} />
-                  </div>
-                  <span className="font-mono">{s}px</span>
+        ))}
+        <div className="mx-1 h-6 w-0.5 bg-hair" />
+        <Popover label="Pen colour" width={212} triggerClass="btn btn-quiet w-10 px-0"
+          trigger={<span className="h-5 w-5 rounded-full border border-line" style={{ background: color }} />}>
+          {close => (
+            <div className="grid grid-cols-4 gap-1">
+              {COLORS.map(c => (
+                <button key={c.value} type="button" role="menuitemradio" aria-checked={c.value === color} aria-label={c.name} title={c.name} data-item
+                  onClick={() => { setColor(c.value); close(); }} className={`grid h-11 place-items-center rounded-md hover:bg-raised ${c.value === color ? 'bg-raised' : ''}`}>
+                  <span className="h-6 w-6 rounded-full" style={{ background: c.value }} />
                 </button>
               ))}
             </div>
           )}
-        </div>
-
-        <div className="w-px h-5 bg-white/[0.08] shrink-0" />
-
-        {/* Clear */}
-        <button
-          onClick={handleClear}
-          className="p-1.5 sm:p-2 rounded-lg text-white/40 hover:text-red-400 hover:bg-red-500/10 transition-all duration-200"
-          title="Clear board"
-        >
-          <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-        </button>
-
-        {/* Download */}
-        <button
-          onClick={handleDownload}
-          className="p-1.5 sm:p-2 rounded-lg text-white/40 hover:text-white/70 hover:bg-white/[0.06] transition-all duration-200"
-          title="Download PNG"
-        >
-          <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-        </button>
-
-        {/* Tool indicator */}
-        <div className="ml-auto hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.03] border border-white/[0.06] text-[9px] text-white/30 font-mono">
-          <Pencil className="w-2 h-2" />
-          <span className="capitalize">{tool}</span>
-        </div>
+        </Popover>
+        <Popover label={`Line thickness, ${strokeSize} pixels`} width={150} triggerClass="btn btn-quiet px-2 tabular-nums" trigger={`${strokeSize} px`}>
+          {close => STROKE_SIZES.map(size => (
+            <button key={size} type="button" role="menuitemradio" aria-checked={size === strokeSize} data-item className="menu-item" onClick={() => { setStrokeSize(size); close(); }}>
+              <span className="w-14 rounded-full bg-ink" style={{ height: size }} />{size} px
+            </button>
+          ))}
+        </Popover>
+        <div className="flex-1" />
+        <button type="button" onClick={handleDownload} className="btn btn-quiet px-2" aria-label="Download as PNG" title="Download as PNG"><Download size={17} /></button>
+        <Popover label="Clear the board" align="right" width={250} role="dialog" disabled={!actions.length} triggerClass="btn btn-quiet px-2" trigger={<Trash2 size={17} />}>
+          {close => (
+            <div className="p-2 text-sm">
+              <p>Clear the board for everyone in the room? This can&apos;t be undone.</p>
+              <div className="mt-3 flex gap-2">
+                <button type="button" data-item className="btn btn-line text-bad" onClick={() => { handleClear(); close(); }}>Clear board</button>
+                <button type="button" data-item className="btn btn-quiet" onClick={close}>Keep it</button>
+              </div>
+            </div>
+          )}
+        </Popover>
       </div>
 
-      {/* Canvas area */}
-      <div ref={containerRef} className="flex-1 relative bg-[#0a0a0e] overflow-hidden">
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 touch-none"
-          onMouseDown={handlePointerDown}
-          onMouseMove={handlePointerMove}
-          onMouseUp={handlePointerUp}
-          onMouseLeave={handlePointerUp}
-          onTouchStart={handlePointerDown}
-          onTouchMove={handlePointerMove}
-          onTouchEnd={handlePointerUp}
-        />
-        <canvas
-          ref={overlayRef}
-          className="absolute inset-0 pointer-events-none touch-none"
-        />
-
-        {/* Text input overlay */}
+      <div ref={containerRef} className="relative min-h-0 flex-1 overflow-hidden bg-white">
+        {!actions.length && !textInputVisible && <p className="hand pointer-events-none absolute left-5 top-4 text-xl text-[#5c5246]">Draw here. Everyone in the room sees it.</p>}
+        <canvas ref={canvasRef} className={`absolute inset-0 touch-none ${tool === 'text' ? 'cursor-text' : 'cursor-crosshair'}`}
+          onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} />
+        <canvas ref={overlayRef} className="pointer-events-none absolute inset-0" />
         {textInputVisible && textPosRef.current && (
-          <div
-            className="absolute z-[9999]"
-            style={{ left: textPosRef.current.x, top: textPosRef.current.y }}
-          >
-            <textarea
-              ref={textInputRef}
-              value={textInput}
-              onChange={e => setTextInput(e.target.value)}
-              onKeyDown={handleTextKeyDown}
-              onBlur={submitText}
-              placeholder="Type here..."
-              className="bg-black/80 border border-white/20 rounded-lg px-2 py-1 text-white text-sm outline-none min-w-[120px] max-w-[250px] resize-none"
-              rows={1}
-              autoFocus
-            />
-          </div>
+          <textarea ref={textInputRef} value={textInput} onChange={e => setTextInput(e.target.value)} onKeyDown={handleTextKeyDown} onBlur={submitText}
+            aria-label="Text to place on the board" placeholder="Type, then press Enter" rows={1}
+            className="absolute min-w-[180px] resize-none rounded border border-[#1d1814] bg-white px-2 py-1 text-base text-[#1d1814] outline-none"
+            style={{ left: textPosRef.current.x, top: textPosRef.current.y }} />
         )}
-
-        {/* Bottom-left tool indicator */}
-        <div className="absolute bottom-2 left-2 flex items-center gap-2 pointer-events-none">
-          <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/50 text-[9px] text-white/30 font-mono">
-            <Pencil className="w-2.5 h-2.5" />
-            <span className="capitalize">{tool}</span>
-          </div>
-          <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/50 text-[9px] text-white/30">
-            <div className="w-2 h-2 rounded-full border border-white/20" style={{ backgroundColor: color }} />
-            <span className="font-mono">{strokeSize}px</span>
-          </div>
-        </div>
       </div>
-    </div>
+    </section>
   );
 }

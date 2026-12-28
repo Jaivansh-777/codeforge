@@ -1,106 +1,112 @@
 'use client';
-
 import dynamic from 'next/dynamic';
-import { Loader2, Sparkles } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import type { Monaco, OnMount } from '@monaco-editor/react';
+import { getLanguage } from '@/lib/languages';
+import { useTheme } from '@/lib/useTheme';
 
-const MonacoEditor = dynamic(() => import('@monaco-editor/react'), { ssr: false });
+const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
+  ssr: false,
+  loading: () => <p className="p-5 text-sm text-mute">Loading the editor</p>,
+});
 
-const LANG_MAP: Record<string, string> = {
-  python: 'python', c: 'c', cpp: 'cpp', javascript: 'javascript',
-  php: 'php', java: 'java', assembly: 'asm',
-};
+function setup(monaco: Monaco) {
+  // Monaco has no assembly mode, so describe enough NASM to colour it.
+  if (!monaco.languages.getLanguages().some((l: { id: string }) => l.id === 'nasm')) {
+    monaco.languages.register({ id: 'nasm' });
+    monaco.languages.setLanguageConfiguration('nasm', { comments: { lineComment: ';' }, brackets: [['[', ']'], ['(', ')']] });
+    monaco.languages.setMonarchTokensProvider('nasm', {
+      ignoreCase: true,
+      tokenizer: {
+        root: [
+          [/;.*$/, 'comment'],
+          [/'[^']*'|"[^"]*"/, 'string'],
+          [/^\s*[.\w]+:/, 'type'],
+          [/\b(section|global|extern|equ|times|db|dw|dd|dq|resb|resw|resd|resq|rel|byte|word|dword|qword)\b/, 'keyword'],
+          [/\b(r(1[0-5]|[89])[dwb]?|[re]?(ax|bx|cx|dx|si|di|bp|sp)|[abcd][lh])\b/, 'variable'],
+          [/\b(0x[0-9a-f]+|\d+)\b/, 'number'],
+          [/\b(mov|lea|add|sub|imul|mul|idiv|div|inc|dec|xor|and|or|not|shl|shr|cmp|test|jmp|j[a-z]{1,3}|call|ret|push|pop|syscall|int|nop|loop)\b/, 'keyword'],
+        ],
+      },
+    });
+  }
+  const shared = { lineHighlightBorder: '#00000000' };
+  monaco.editor.defineTheme('cf-light', {
+    base: 'vs', inherit: true,
+    rules: [
+      { token: 'comment', foreground: '706454', fontStyle: 'italic' }, { token: 'keyword', foreground: '2242CC' },
+      { token: 'string', foreground: '166534' }, { token: 'number', foreground: 'B02E10' },
+      { token: 'type', foreground: '85400E' }, { token: 'variable', foreground: '5C1F0F' },
+    ],
+    colors: {
+      'editor.background': '#FDFCF7', 'editor.foreground': '#1D1814', 'editor.lineHighlightBackground': '#F7F1D9',
+      'editor.lineHighlightBorder': shared.lineHighlightBorder, 'editorLineNumber.foreground': '#7E7260',
+      'editorLineNumber.activeForeground': '#1D1814', 'editorCursor.foreground': '#1D1814',
+    },
+  });
+  monaco.editor.defineTheme('cf-dark', {
+    base: 'vs-dark', inherit: true,
+    rules: [
+      { token: 'comment', foreground: '969696', fontStyle: 'italic' }, { token: 'keyword', foreground: '96B0FF' },
+      { token: 'string', foreground: '96DCA0' }, { token: 'number', foreground: 'FFA078' },
+      { token: 'type', foreground: 'F7E690' }, { token: 'variable', foreground: 'F2C38E' },
+    ],
+    colors: {
+      'editor.background': '#111111', 'editor.foreground': '#FFFFFF', 'editor.lineHighlightBackground': '#1F1F1F',
+      'editor.lineHighlightBorder': shared.lineHighlightBorder, 'editorLineNumber.foreground': '#8A8A8A',
+      'editorLineNumber.activeForeground': '#FFFFFF', 'editorCursor.foreground': '#FFFFFF',
+    },
+  });
+}
 
-const MONACO_THEME = {
-  base: 'vs-dark' as const,
-  inherit: true,
-  rules: [
-    { token: 'comment', foreground: '6A9955' },
-    { token: 'keyword', foreground: '7C9AE8' },
-    { token: 'string', foreground: 'CE9178' },
-    { token: 'number', foreground: 'B5CEA8' },
-    { token: 'type', foreground: '5BC0BE' },
-    { token: 'function', foreground: 'DCDCAA' },
-    { token: 'variable', foreground: '9CDCFE' },
-    { token: 'operator', foreground: 'D4D4D4' },
-  ],
-  colors: {
-    'editor.background': '#08080C88',
-    'editor.foreground': '#d4d4d4',
-    'editor.lineHighlightBackground': '#ffffff08',
-    'editor.selectionBackground': '#264f7855',
-    'editor.inactiveSelectionBackground': '#3a3d4155',
-    'editorCursor.foreground': '#a5b4fc',
-    'editorLineNumber.foreground': '#ffffff22',
-    'editorLineNumber.activeForeground': '#ffffff55',
-    'editor.selectionHighlightBackground': '#add6ff16',
-    'editorBracketMatch.background': '#0d111700',
-    'editorBracketMatch.border': '#ffffff22',
-    'editorWidget.background': '#0d1117CC',
-    'editorWidget.border': '#ffffff11',
-    'editorGutter.background': 'transparent',
-    'editorOverviewRuler.background': 'transparent',
-  },
-};
-
-export default function Editor({
-  language,
-  code,
-  onChange,
-  editorRef,
-}: {
+interface Props {
   language: string;
   code: string;
-  onChange: (val: string) => void;
-  editorRef?: React.MutableRefObject<any>;
-}) {
+  onChange: (value: string) => void;
+  onRun?: () => void;
+  onCursor?: (line: number, column: number) => void;
+  readOnly?: boolean;
+}
+
+export default function Editor({ language, code, onChange, onRun, onCursor, readOnly }: Props) {
+  const { theme } = useTheme();
+  // Monaco keeps the first callback it is given, so route through a ref.
+  const live = useRef({ onRun, onCursor });
+  useEffect(() => { live.current = { onRun, onCursor }; });
+
+  const onMount: OnMount = (editor, monaco) => {
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => live.current.onRun?.());
+    editor.onDidChangeCursorPosition(e => live.current.onCursor?.(e.position.lineNumber, e.position.column));
+  };
+
   return (
     <MonacoEditor
       height="100%"
-      language={LANG_MAP[language] || 'plaintext'}
+      language={getLanguage(language).monaco}
       value={code}
-      onChange={(val) => onChange(val || '')}
-      loading={
-        <div className="h-full flex items-center justify-center bg-transparent">
-          <div className="flex flex-col items-center gap-2">
-            <Loader2 className="w-5 h-5 text-white/30 animate-spin" />
-            <span className="text-xs text-white/20">Loading editor...</span>
-          </div>
-        </div>
-      }
-      theme="codeforge-glass"
-      beforeMount={(monaco) => {
-        monaco.editor.defineTheme('codeforge-glass', MONACO_THEME);
-      }}
-      onMount={(editor) => {
-        if (editorRef) editorRef.current = editor;
-      }}
+      onChange={v => onChange(v ?? '')}
+      theme={theme === 'dark' ? 'cf-dark' : 'cf-light'}
+      beforeMount={setup}
+      onMount={onMount}
+      loading={<p className="p-5 text-sm text-mute">Loading the editor</p>}
       options={{
-        fontSize: 13.5,
-        fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+        readOnly,
+        readOnlyMessage: { value: 'The host has turned off editing for guests.' },
+        ariaLabel: 'Code editor',
+        fontSize: 14,
+        lineHeight: 23,
+        fontFamily: "var(--font-mono), ui-monospace, monospace",
         minimap: { enabled: false },
         scrollBeyondLastLine: false,
-        lineNumbers: 'on',
-        renderWhitespace: 'selection',
-        tabSize: 2,
+        tabSize: language === 'javascript' ? 2 : 4,
         automaticLayout: true,
-        padding: { top: 16 },
-        bracketPairColorization: { enabled: true },
+        padding: { top: 14, bottom: 14 },
         wordWrap: 'on',
-        smoothScrolling: true,
-        cursorBlinking: 'smooth',
-        cursorSmoothCaretAnimation: 'on',
-        renderLineHighlight: 'all',
-        overviewRulerBorder: false,
         overviewRulerLanes: 0,
-        hideCursorInOverviewRuler: true,
-        scrollbar: { verticalScrollbarSize: 4, horizontalScrollbarSize: 4, alwaysConsumeMouseWheel: false },
-        lineHeight: 22,
-        letterSpacing: 0.1,
-        fontLigatures: true,
-        suggest: { showWords: false },
-        folding: true,
-        foldingHighlight: true,
-        guides: { indentation: true },
+        overviewRulerBorder: false,
+        lineNumbersMinChars: 3,
+        scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8, alwaysConsumeMouseWheel: false },
+        fixedOverflowWidgets: true,
       }}
     />
   );

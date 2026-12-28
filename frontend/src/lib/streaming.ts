@@ -1,53 +1,64 @@
-import { connectSocket, disconnectSocket, getSocket } from './socket';
-import type { Socket } from 'socket.io-client';
+import { connectSocket } from './socket';
+import type { ExecutionStats } from './types';
 
 export interface StreamResult {
   output: string;
   error: string;
-  stats: {
-    executionTimeMs: number;
-    memoryUsedKb: number;
-    cpuTimeMs: number;
-    exitCode: number | null;
-    timedOut: boolean;
-  };
+  stats: ExecutionStats;
 }
+
+interface Handlers {
+  onStart: () => void;
+  onStdout: (data: string) => void;
+  onStderr: (data: string) => void;
+  onComplete: (result: StreamResult) => void;
+  onError: (message: string) => void;
+}
+
+// A sleeping server can take most of a minute to wake, so keep trying that long.
+const CONNECT_LIMIT_MS = 60_000;
 
 export function executeCodeStreaming(
   params: { language: string; code: string; input?: string },
-  onStdout: (data: string) => void,
-  onStderr: (data: string) => void,
-  onComplete: (result: StreamResult) => void,
-  onError: (message: string) => void,
-): { socket: Socket; cleanup: () => void } {
+  h: Handlers,
+): { cleanup: () => void } {
   const socket = connectSocket();
+  let sent = false;
 
-  const handleOutput = ({ type, data }: { type: string; data: string }) => {
-    if (type === 'stdout') onStdout(data);
-    else if (type === 'stderr') onStderr(data);
+  const send = () => {
+    if (sent) return;
+    sent = true;
+    clearTimeout(timer);
+    h.onStart();
+    socket.emit('execute-code', params);
   };
-
-  const handleComplete = (result: StreamResult) => {
-    cleanup();
-    onComplete(result);
+  const onOutput = ({ type, data }: { type: string; data: string }) => {
+    if (type === 'stdout') h.onStdout(data);
+    else if (type === 'stderr') h.onStderr(data);
   };
+  const onComplete = (result: StreamResult) => { cleanup(); h.onComplete(result); };
+  const fail = (message: string) => { cleanup(); h.onError(message); };
+  const onServerError = ({ message }: { message: string }) => fail(message || 'The server could not run this code.');
+  const onDisconnect = () => { if (sent) fail('The connection dropped before your program finished.'); };
 
-  const handleError = ({ message }: { message: string }) => {
-    cleanup();
-    onError(message || 'Execution failed');
-  };
+  const timer = setTimeout(() => fail('The code runner did not answer.'), CONNECT_LIMIT_MS);
 
-  const cleanup = () => {
-    socket.off('execution-output', handleOutput);
-    socket.off('execution-complete', handleComplete);
-    socket.off('execution-error', handleError);
-  };
+  function cleanup() {
+    clearTimeout(timer);
+    socket.off('connect', send);
+    socket.off('disconnect', onDisconnect);
+    socket.off('execution-output', onOutput);
+    socket.off('execution-complete', onComplete);
+    socket.off('execution-error', onServerError);
+  }
 
-  socket.on('execution-output', handleOutput);
-  socket.on('execution-complete', handleComplete);
-  socket.on('execution-error', handleError);
+  socket.on('disconnect', onDisconnect);
+  socket.on('execution-output', onOutput);
+  socket.on('execution-complete', onComplete);
+  socket.on('execution-error', onServerError);
 
-  socket.emit('execute-code', params);
+  if (socket.connected) send();
+  else socket.on('connect', send);
 
-  return { socket, cleanup };
+  return { cleanup };
 }

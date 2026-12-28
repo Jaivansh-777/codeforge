@@ -1,22 +1,28 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { Anton, Archivo, JetBrains_Mono, Kalam } from 'next/font/google';
+import { BRAND } from '@/lib/brand';
 import './globals.css';
 
+const sans = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-sans', display: 'swap' });
+const display = Anton({ subsets: ['latin'], weight: '400', variable: '--font-display', display: 'swap' });
+const hand = Kalam({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-hand', display: 'swap' });
+const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' });
+
 export const metadata: Metadata = {
-  title: 'Cyber Classes Sirsa - Premium Multi-Language Compiler Lab',
-  description: 'Learn, build, and secure with Cyber Classes Sirsa. Compile and run Python, C, C++, JavaScript, PHP, Java, Assembly, and more in a premium cloud-based development environment with Docker sandboxed execution.',
-  keywords: 'cyber classes sirsa, online compiler, code editor, python, javascript, c++, java, docker, sandbox, cybersecurity',
+  title: `${BRAND}: write and run code in your browser`,
+  description: 'Run Python, JavaScript, C, C++, Java, PHP and Assembly in the browser, alone or in a shared room with live code, chat and a whiteboard.',
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+
+// Runs before paint so the saved theme never flashes.
+const themeScript = `try{var t=localStorage.getItem('cf:mode');document.documentElement.dataset.theme=t==='light'?'light':'dark'}catch(e){}`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#07070a] text-gray-100 antialiased selection:bg-accent-500/30">
-        {children}
-      </body>
+    <html lang="en" data-theme="dark" className={`${sans.variable} ${mono.variable} ${display.variable} ${hand.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+      <body>{children}</body>
     </html>
   );
 }

@@ -1,72 +1,38 @@
 'use client';
-
 import { useState } from 'react';
-import { Users, ArrowRight, Terminal } from 'lucide-react';
+import Logo from './Logo';
 
-export default function NamePrompt({ onJoin }: { onJoin: (name: string) => void }) {
-  const [name, setName] = useState('');
+interface Props { roomId: string; onJoin: (name: string) => void; onCancel: () => void; joining: boolean; slow: boolean; error: string }
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = name.trim();
-    if (trimmed) onJoin(trimmed);
-  };
-
+export default function NamePrompt({ roomId, onJoin, onCancel, joining, slow, error }: Props) {
+  const [name, setName] = useState(() => { try { return (typeof window !== 'undefined' && localStorage.getItem('cf:name')) || ''; } catch { return ''; } });
   return (
-    <div className="h-screen flex items-center justify-center bg-[#050505] p-4">
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-1/3 right-1/4 w-[600px] h-[600px] bg-white/[0.015] rounded-full blur-[150px]" />
-        <div className="absolute bottom-1/4 left-1/5 w-[400px] h-[400px] bg-white/[0.01] rounded-full blur-[120px]" />
-      </div>
-
-      <form
-        onSubmit={handleSubmit}
-        className="relative w-full max-w-sm premium-glass-card rounded-[28px] p-8 border-shine"
-      >
-        <div className="flex items-center justify-center w-14 h-14 mx-auto mb-5 rounded-2xl bg-white/[0.04] border border-white/[0.08]">
-          <Users className="w-6 h-6 text-white/60" />
-        </div>
-
-        <h1 className="text-xl font-bold text-white/90 text-center mb-1 tracking-tight">
-          Join Live Room
-        </h1>
-        <p className="text-sm text-white/40 text-center mb-6">
-          Enter your name to join the collaboration session.
-        </p>
-
-        <div className="space-y-4">
-          <div>
-            <label className="block text-[11px] font-semibold text-white/40 uppercase tracking-wider mb-2">
-              Your Name
-            </label>
-            <input
-              type="text"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              placeholder="e.g. Alex"
-              maxLength={30}
-              autoFocus
-              className="w-full px-4 py-3 bg-white/[0.04] border border-white/[0.1] rounded-xl text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-white/[0.25] focus:bg-white/[0.06] transition-all font-medium"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={!name.trim()}
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 bg-white text-black text-sm font-bold rounded-xl hover:bg-white/90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-          >
-            Join Room
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="mt-6 pt-5 border-t border-white/[0.06]">
-          <div className="flex items-center gap-2 text-[11px] text-white/25">
-            <Terminal className="w-3 h-3" />
-            <span>Your code stays private between room participants</span>
+    <main className="join t-tomato rays flex min-h-[100dvh] flex-col px-5 py-5 sm:px-8" style={{ ['--ray' as string]: '212 54 20', ['--rx' as string]: '50%', ['--ry' as string]: '55%' }}>
+      <div><Logo tone="ink" /></div>
+      <h1 className="sr-only">Join room {roomId}</h1>
+      <form data-theme="light" className="relative m-auto w-full max-w-[560px] -rotate-1 rounded-[28px] bg-cobalt p-3 text-paper shadow-[0_0_0_5px_rgb(253_252_247),0_26px_34px_-12px_rgb(29_24_20/0.6)]" onSubmit={e => {
+        e.preventDefault();
+        const n = name.trim();
+        if (!n || joining) return;
+        try { localStorage.setItem('cf:name', n); } catch { /* not remembered */ }
+        onJoin(n);
+      }}>
+        <label htmlFor="name" className="block py-5 text-center">
+          <span className="display block text-[clamp(4.2rem,17vw,7.5rem)]">Hello</span>
+          <span className="label block text-xl">my name is</span>
+        </label>
+        <div className="rounded-[18px] bg-paper px-5 pb-6 pt-4 text-ink">
+          <input id="name" suppressHydrationWarning value={name} onChange={e => setName(e.target.value)} maxLength={30} autoFocus autoComplete="nickname" readOnly={joining}
+            aria-invalid={!!error} aria-describedby="join-note" className="hand h-24 w-full border-b-[3px] border-dashed border-ink bg-transparent text-center text-5xl font-bold text-cobalt caret-cobalt !outline-none focus:border-cobalt focus:border-solid sm:text-6xl" />
+          <p id="join-note" role={error ? 'alert' : 'status'} className={`mt-3 min-h-12 text-center text-[15px] ${error ? 'font-semibold text-bad' : 'text-mute'}`}>
+            {error || (joining ? (slow ? 'Still connecting. A sleeping server can take up to a minute to wake.' : 'Connecting to the room.') : <>Room <b className="font-mono text-ink">{roomId}</b>. The first person in is the host.</>)}
+          </p>
+          <div className="mt-2 flex gap-3">
+            <button type="submit" disabled={joining || !name.trim()} className="btn btn-primary btn-lg flex-1">{joining ? 'Joining' : 'Join room'}</button>
+            {joining && <button type="button" className="btn btn-line btn-lg" onClick={onCancel}>Cancel</button>}
           </div>
         </div>
       </form>
-    </div>
+    </main>
   );
 }
