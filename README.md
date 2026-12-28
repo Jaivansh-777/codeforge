@@ -4,9 +4,9 @@ Write code in the browser, run it, and fix it with friends in a shared room. Sev
 
 **[Open CodeForge](https://codeforge-lac.vercel.app)**
 
-![CodeForge landing page: a code editor next to a 3D printer that prints the program's output](docs/home.webp)
+![CodeForge landing page: a code editor next to a 3D printer, with sample programs on taped sticky notes below](docs/home.webp)
 
-The printer on the landing page isn't a video. It runs whatever you type and prints the real output, errors included.
+The printer on the landing page isn't a video. It runs whatever you type and prints the real output, errors included. Tap a sticky note to run a ready-made program.
 
 > The server sleeps when nobody is using it, so the first run can take up to a minute.
 

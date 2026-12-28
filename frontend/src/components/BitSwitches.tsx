@@ -10,8 +10,8 @@ export default function BitSwitches() {
   const flip = (i: number) => { const next = bits.map((b, k) => (k === i ? 1 - b : b)); setBits(next); scene.current?.set(next); };
   const n = parseInt(bits.join(''), 2);
   return (
-    <div className="relative -mx-5 h-[230px] sm:mx-0 sm:h-[440px] lg:h-[520px]">
-      <canvas ref={canvas} aria-hidden="true" className="soft-edge block h-full w-full" />
+    <div className="relative h-[230px] sm:h-[380px] lg:h-[350px]">
+      <canvas ref={canvas} aria-hidden="true" className="block h-full w-full" />
       <div role="group" aria-label="Eight bits">
         {bits.map((b, i) => (
           <button key={i} type="button" role="switch" aria-checked={!!b} aria-label={`Bit worth ${2 ** (7 - i)}`} onClick={() => flip(i)}

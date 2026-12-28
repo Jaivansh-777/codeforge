@@ -57,6 +57,8 @@ interface Options {
   /** Camera height as a share of its distance. */
   rise: number;
   floor?: boolean;
+  /** The canvas sits on a coloured panel, so it looks the same in both themes. */
+  onPanel?: boolean;
   /** True when the scene keeps moving by itself while on screen. */
   live?: boolean;
   frame(dt: number, time: number): void;
@@ -127,7 +129,7 @@ export function createStage(canvas: HTMLCanvasElement, o: Options): Stage {
     rig, still, mono, display, wake,
     mat(color, roughness = 0.45) {
       const m = new THREE.MeshStandardMaterial({ color, roughness });
-      if (color === C.ink) { inks.push(m); m.color.set(inkFor(document.documentElement.dataset.theme !== 'light')); }
+      if (color === C.ink) { inks.push(m); m.color.set(inkFor(!o.onPanel && document.documentElement.dataset.theme !== 'light')); }
       return m;
     },
     add(geo, m, x = 0, y = 0, z = 0, parent = rig) {
@@ -170,6 +172,6 @@ export function createStage(canvas: HTMLCanvasElement, o: Options): Stage {
     },
   };
   const setFloor = o.floor ? addFloor(scene, 10.5, 6.5) : null;
-  const unwatch = watchTheme(dark => { setFloor?.(dark); for (const m of inks) m.color.set(inkFor(dark)); wake(); });
+  const unwatch = watchTheme(theme => { const dark = theme && !o.onPanel; setFloor?.(dark); for (const m of inks) m.color.set(inkFor(dark)); wake(); });
   return stage;
 }

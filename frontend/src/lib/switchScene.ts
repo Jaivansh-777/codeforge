@@ -5,10 +5,10 @@ export interface Spot { left: number; top: number; width: number; height: number
 
 /** Eight lever switches and a readout. Clicks come from real buttons laid over each lever. */
 export function createSwitches(canvas: HTMLCanvasElement, onLayout: (spots: Spot[]) => void) {
-  let bits = [0, 1, 0, 0, 0, 0, 0, 1], small = false;
+  let bits = [0, 1, 0, 0, 0, 0, 0, 1];
   const s = createStage(canvas, {
-    rise: 0.34, floor: true,
-    fit: a => { small = a < 1.35; return { w: small ? 9.8 : 10.6, h: 5.2, cy: 1.35 }; },
+    rise: 0.34, floor: true, onPanel: true,
+    fit: () => ({ w: 9.9, h: 4.4, cy: 1.3 }),
     resized: () => onLayout(levers.map((_, i) => {
       const x = -3.85 + i * 1.1;
       const a = s.project(new THREE.Vector3(x - 0.52, 1.45, 1)), b = s.project(new THREE.Vector3(x + 0.52, 0.2, 2));

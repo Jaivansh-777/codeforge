@@ -22,6 +22,7 @@ const config: Config = {
         warn: v('warn'),
         hair: v('hair'),
         page: v('page'),
+        stage: v('stage'),
         tomato: v('tomato'),
         butter: v('butter'),
         cobalt: v('cobalt'),
@@ -29,6 +30,7 @@ const config: Config = {
       },
       fontFamily: {
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
+        hand: ['var(--font-hand)', 'cursive'],
         mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
       },
     },

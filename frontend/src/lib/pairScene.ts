@@ -9,8 +9,8 @@ const FIX = 'len(marks)';
 export function createPair(canvas: HTMLCanvasElement) {
   let clock = 0, shown = '', pulse = 1;
   const s = createStage(canvas, {
-    rise: 0.24, live: true, floor: true,
-    fit: () => ({ w: 8.3, h: 4.6, cy: 1.5 }),
+    rise: 0.24, live: true, floor: true, onPanel: true,
+    fit: () => ({ w: 8.1, h: 4, cy: 1.5 }),
     frame(dt, time) {
       clock = s.still ? 4 : (clock + dt) % 9;
       // 0-1.4 s bug, then 0 is deleted, then the fix is typed, then both show the result.
@@ -75,6 +75,6 @@ export function createPair(canvas: HTMLCanvasElement) {
   const units = [make('Meera', C.butter, -2.45, 0.3), make('Dev', C.tomato, 2.45, -0.3)];
   const curve = new THREE.CatmullRomCurve3([[-1.2, 0.3, -0.6], [-0.7, 0.08, 0.6], [0, 0.08, 1.2], [0.7, 0.08, 0.6], [1.2, 0.3, -0.6]].map(p => new THREE.Vector3(...(p as [number, number, number]))));
   s.add(new THREE.TubeGeometry(curve, 60, 0.07, 12), ink);
-  const bead = s.add(new THREE.SphereGeometry(0.15, 20, 14), s.mat(C.cobalt, 0.25));
+  const bead = s.add(new THREE.SphereGeometry(0.15, 20, 14), s.mat(C.paper, 0.25));
   return { dispose: s.dispose };
 }

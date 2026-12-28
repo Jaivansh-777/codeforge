@@ -15,8 +15,9 @@ export default function FlyingKeyboard({ onPrint, onLanguage }: { onPrint: (text
   const { canvas, scene } = useScene<KeyboardScene>(async c => (await import('@/lib/keyboardScene')).createKeyboard(c, { key: k => act.current.key(k), language: id => act.current.language(id) }));
 
   return (
-    <section aria-label="Keyboard" className="overflow-hidden py-14 sm:py-20 lg:py-24">
-      <div className="mx-auto max-w-[1440px] px-5 text-center sm:px-8">
+    <section aria-label="Keyboard" className="mx-auto max-w-[1440px] px-3 sm:px-8">
+      <div className="overflow-hidden rounded-[28px] bg-stage pt-12 sm:rounded-[40px] sm:pt-16">
+      <div className="px-5 text-center sm:px-8">
         <h2 className="display text-[clamp(2.8rem,5.4vw,5.2rem)]">Tap the keys.</h2>
         <p className="mx-auto mt-4 max-w-[46ch] text-lg leading-relaxed text-mute">Write a line and hit Print, and the machine up top prints it. The coloured keys and the toys switch the language.</p>
         <form className="mx-auto mt-8 max-w-[620px]" onSubmit={e => { e.preventDefault(); send(); }}>
@@ -27,6 +28,7 @@ export default function FlyingKeyboard({ onPrint, onLanguage }: { onPrint: (text
         </form>
       </div>
       <canvas ref={canvas} aria-hidden="true" className="mt-2 block h-[400px] w-full touch-manipulation sm:h-[560px] lg:h-[min(64dvh,600px)]" />
+      </div>
     </section>
   );
 }

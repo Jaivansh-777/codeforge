@@ -13,7 +13,7 @@ const TONE: Record<string, [string, string]> = {
   java: ['#f2a04e', '#1d1814'], php: ['#5c1f0f', '#f7e690'], assembly: ['#fffdf6', '#1d1814'],
 };
 
-export interface HeroHandle { load(id: string): void; print(text: string): void }
+export interface HeroHandle { load(id: string): void; print(text: string): void; run(language: string, code: string): void }
 
 /** A working editor wired to a 3D printer that prints the program's real output. */
 const PrintingHero = forwardRef<HeroHandle>(function PrintingHero(_, ref) {
@@ -79,12 +79,17 @@ const PrintingHero = forwardRef<HeroHandle>(function PrintingHero(_, ref) {
       setLanguage('python'); setCode(line);
       run('python', line);
     },
+    run(l, c) {
+      if (busy) return;
+      setLanguage(l); setCode(c);
+      run(l, c);
+    },
   }));
 
   return (
     <section className="mx-auto grid max-w-[1440px] items-center gap-x-6 px-5 sm:px-8 lg:min-h-[calc(100dvh-84px)] lg:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-rows-[auto_auto] lg:content-center">
       <div className="pt-4 lg:self-end lg:pt-0">
-        <h1 className="display text-[clamp(3.2rem,6.1vw,5.9rem)]">Write code.<br />It prints.</h1>
+        <h1 className="display text-[clamp(3.2rem,min(6.4vw,12.5vh),6.4rem)]">Write code.<br />It prints.</h1>
         <p className="mt-4 max-w-[44ch] text-lg leading-relaxed text-mute">An online compiler for seven languages. Press Run and the machine prints what your program says. Nothing to install, no account.</p>
       </div>
 
@@ -103,7 +108,7 @@ const PrintingHero = forwardRef<HeroHandle>(function PrintingHero(_, ref) {
           ))}
         </div>
         <div className="mt-3 overflow-hidden rounded-2xl border-2 border-line bg-panel focus-within:shadow-[0_0_0_3px_rgb(34_66_204/0.3)]">
-          <div className="h-[212px] overflow-auto font-mono text-[14px] leading-[24px] [font-variant-ligatures:none] sm:text-[15px]">
+          <div className="h-[212px] overflow-auto lg:h-[clamp(118px,calc(100dvh-560px),212px)] font-mono text-[14px] leading-[24px] [font-variant-ligatures:none] sm:text-[15px]">
             <div className="relative min-h-full w-max min-w-full">
               <pre aria-hidden="true" className="pointer-events-none px-5 py-4">{highlight(code, language)}{'\n'}</pre>
               <textarea aria-label={`${lang.name} code, editable`} value={code} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off"
